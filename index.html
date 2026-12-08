@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hôm Nay Ăn Gì? - Phiên Bản Tâm Lý</title>
+    <!-- Google Fonts: Be Vietnam Pro -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Be Vietnam Pro"', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FFFBF5',
+                        coral: '#FF5A36',
+                        amberGold: '#FFB800',
+                        emeraldMint: '#10B981',
+                        roseAlert: '#EF4444',
+                        slateDark: '#1E293B'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Tinh chỉnh cuộn ngang mượt mà & ẩn thanh cuộn cho thanh bộ lọc */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        body {
+            background-color: #F3EFEA;
+            color: #1E293B;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hiệu ứng thẻ bài chồng lên nhau */
+        .card-item {
+            position: absolute;
+            inset: 0;
+            border-radius: 1.75rem;
+            background: #FFFFFF;
+            box-shadow: 0 14px 30px -8px rgba(30, 41, 59, 0.12), 0 4px 12px -2px rgba(30, 41, 59, 0.05);
+            border: 1px solid rgba(255, 90, 54, 0.1);
+            touch-action: none;
+            will-change: transform, opacity;
+            cursor: grab;
+        }
+        .card-item:active {
+            cursor: grabbing;
+        }
+
+        /* Hiệu ứng rung nhẹ khi quay ngẫu nhiên */
+        @keyframes pulseSpin {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.03) rotate(-2deg); }
+            75% { transform: scale(1.03) rotate(2deg); }
+        }
+        .spinning-card {
+            animation: pulseSpin 0.18s infinite ease-in-out;
+        }
+
+        /* Hiệu ứng bật nảy cho Modal kết quả */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.85) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Hiệu ứng trượt lên cho Drawer Món Ruột */
+        @keyframes slideUp {
+            0% { transform: translateY(100%); }
+            100% { transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:p-4">
+
+    <!-- Khung ứng dụng chính chuẩn Mobile-First (Max-width 480px) -->
+    <div id="app-shell" class="relative w-full max-w-[480px] min-h-screen sm:min-h-[820px] sm:h-[850px] bg-cream sm:rounded-[2.25rem] sm:shadow-2xl sm:border sm:border-orange-100/80 flex flex-col justify-between overflow-hidden">
+        
+        <!-- 1. HEADER & BỘ LỌC TÂM LÝ -->
+        <header class="pt-4 pb-2 px-4 z-10 bg-cream/95 backdrop-blur-sm">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-coral to-amberGold flex items-center justify-center text-white text-xl shadow-md shadow-coral/25">
+                        🍜
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold tracking-tight text-slateDark leading-tight">
+                            Hôm Nay Ăn Gì?
+                        </h1>
+                        <p class="text-[11px] font-medium text-slate-500">Chữa bệnh "món gì cũng được"</p>
+                    </div>
+                </div>
+
+                <!-- Nút mở Drawer Quản lý Món Ruột -->
+                <button id="open-custom-btn" class="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-orange-200 text-coral font-bold text-xs shadow-sm hover:bg-orange-50 active:scale-95 transition-all">
+                    <span>+ Món ruột</span>
+                    <span id="custom-count-badge" class="hidden bg-coral text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+
+            <!-- Thanh cuộn ngang Bộ lọc hoàn cảnh -->
+            <div id="mood-filter-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                <!-- Các nút bộ lọc sẽ được render bằng JS -->
+            </div>
+        </header>
+
+        <!-- 2. KHU VỰC BỘ THẺ BÀI QUẸT CHỌN MÓN (CARD DECK) -->
+        <main class="flex-1 flex flex-col justify-center px-4 py-2 relative">
+            <!-- Thanh thông tin số lượng thẻ còn lại -->
+            <div class="flex items-center justify-between px-1 mb-2 text-xs text-slate-400 font-medium">
+                <span id="deck-status-text">Đang hiển thị tất cả món ngon</span>
+                <button id="quick-reshuffle-btn" class="text-coral hover:underline font-semibold flex items-center gap-1">
+                    <span>↻ Xáo trộn</span>
+                </button>
+            </div>
+
+            <!-- Vùng chứa stack thẻ bài -->
+            <div id="card-stack-container" class="relative w-full h-[430px] sm:h-[460px] mx-auto">
+                <!-- Thẻ bài sẽ được render động tại đây -->
+            </div>
+
+            <!-- Trạng thái rỗng khi đã quẹt hết thẻ -->
+            <div id="empty-deck-state" class="hidden absolute inset-x-4 top-1/2 -translate-y-1/2 bg-white rounded-3xl p-8 text-center shadow-lg border border-orange-100">
+                <div class="text-5xl mb-3">🍽️💨</div>
+                <h3 class="text-lg font-extrabold text-slateDark mb-1">Hết sạch thẻ để quẹt rồi!</h3>
+                <p class="text-xs text-slate-500 mb-5 leading-relaxed">
+                    Bạn đã lướt qua toàn bộ món ăn trong mục này. Chưa ưng ý món nào thì xáo trộn lại hoặc đổi tâm trạng nhé!
+                </p>
+                <button id="empty-reshuffle-btn" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-coral to-orange-500 text-white font-bold text-sm shadow-lg shadow-coral/30 hover:opacity-95 active:scale-95 transition-all">
+                    🔄 Xáo trộn lại thẻ bài
+                </button>
+            </div>
+        </main>
+
+        <!-- 3. BỘ NÚT ĐIỀU KHIỂN PHÍA DƯỚI -->
+        <footer class="px-6 pb-6 pt-2 z-10">
+            <div class="flex items-center justify-center gap-4 sm:gap-5">
+                <!-- Nút Bỏ qua (Swipe Left) -->
+                <button id="btn-dislike" aria-label="Bỏ qua món này" class="group flex flex-col items-center gap-1.5 focus:outline-none">
+                    <div class="w-15 h-15 w-[60px] h-[60px] rounded-full bg-white border-2 border-rose-100 text-roseAlert flex items-center justify-center text-2xl shadow-md group-hover:bg-rose-50 group-hover:border-roseAlert group-active:scale-90 transition-all">
+                        ✖️
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-500 group-hover:text-roseAlert">Bỏ qua</span>
+                </button>
+
+                <!-- Nút Quay Ngẫu Nhiên (Slot Machine Shuffle) -->
+                <button id="btn-random" aria-label="Quay ngẫu nhiên" class="group flex flex-col items-center gap-1.5 focus:outline-none -mt-3">
+                    <div class="w-[72px] h-[72px] rounded-full bg-gradient-to-tr from-amberGold to-yellow-400 text-slateDark flex items-center justify-center text-3xl shadow-lg shadow-amberGold/35 border-4 border-white group-hover:scale-105 group-active:scale-95 transition-all">
+                        🎲
+                    </div>
+                    <span class="text-[11px] font-extrabold text-amber-600">Quay ngẫu nhiên</span>
+                </button>
+
+                <!-- Nút Chốt Đơn (Swipe Right) -->
+                <button id="btn-like" aria-label="Chốt đơn món này" class="group flex flex-col items-center gap-1.5 focus:outline-none">
+                    <div class="w-[60px] h-[60px] rounded-full bg-white border-2 border-emerald-100 text-emeraldMint flex items-center justify-center text-2xl shadow-md group-hover:bg-emerald-50 group-hover:border-emeraldMint group-active:scale-90 transition-all">
+                        ❤️
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-500 group-hover:text-emeraldMint">Chốt đơn</span>
+                </button>
+            </div>
+        </footer>
+
+        <!-- 4. MODAL KẾT QUẢ "CHỐT ĐƠN!" -->
+        <div id="result-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slateDark/65 backdrop-blur-xs">
+            <div class="bg-white w-full max-w-[400px] rounded-[2rem] p-6 text-center shadow-2xl border-2 border-emeraldMint/30 animate-pop-in relative overflow-hidden">
+                <!-- Dải trang trí phía trên -->
+                <div class="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-emeraldMint via-amberGold to-coral"></div>
+                
+                <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 text-emeraldMint font-extrabold text-xs uppercase tracking-wider mb-4 mt-1">
+                    <span>🎉 Đã chốt đơn thành công!</span>
+                </div>
+
+                <!-- Icon món ăn -->
+                <div id="modal-dish-emoji" class="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-orange-50 to-amber-100/70 flex items-center justify-center text-6xl shadow-inner mb-4">
+                    🍜
+                </div>
+
+                <!-- Tên món & Giá -->
+                <h2 id="modal-dish-name" class="text-2xl font-extrabold text-slateDark mb-1.5 leading-snug">
+                    Cơm tấm sườn bì chả
+                </h2>
+                <div class="inline-block px-3 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold text-xs mb-3">
+                    💰 Dự kiến: <span id="modal-dish-price">35k - 45k</span>
+                </div>
+
+                <!-- Mô tả hài hước -->
+                <p id="modal-dish-desc" class="text-sm text-slate-600 mb-6 px-2 leading-relaxed">
+                    Miếng sườn nướng thơm lừng đánh thức mọi giác quan, ăn xong no căng tới chiều!
+                </p>
+
+                <!-- Các nút hành động -->
+                <div class="space-y-2.5">
+                    <a id="modal-maps-link" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 rounded-2xl bg-emeraldMint hover:bg-emerald-600 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emeraldMint/30 active:scale-98 transition-all">
+                        <span>📍 Tìm quán gần đây trên Google Maps</span>
+                    </a>
+                    <button id="modal-close-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm active:scale-98 transition-all">
+                        🔄 Chọn món khác
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. DRAWER / MODAL QUẢN LÝ "MÓN RUỘT" (LOCALSTORAGE) -->
+        <div id="custom-drawer" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slateDark/60 backdrop-blur-xs">
+            <div class="bg-cream w-full max-w-[480px] max-h-[90vh] rounded-t-[2rem] sm:rounded-[2rem] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+                <!-- Header Drawer -->
+                <div class="px-5 py-4 bg-white border-b border-orange-100 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slateDark">⭐ Quản Lý Món / Quán Ruột</h3>
+                        <p class="text-[11px] text-slate-500">Tự thêm quán quen quanh trường, công ty của bạn</p>
+                    </div>
+                    <button id="close-custom-btn" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Nội dung cuộn được -->
+                <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                    <!-- Form thêm món mới -->
+                    <form id="add-dish-form" class="bg-white p-4 rounded-2xl border border-orange-100 shadow-xs space-y-3.5">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-coral">➕ Thêm món mới vào bộ bài</h4>
+                        
+                        <div class="grid grid-cols-4 gap-2.5">
+                            <!-- Chọn Emoji -->
+                            <div class="col-span-1">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Biểu tượng</label>
+                                <select id="custom-emoji" class="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 text-center text-xl focus:outline-none focus:border-coral">
+                                    <option value="🍲">🍲</option>
+                                    <option value="🍜">🍜</option>
+                                    <option value="🍚">🍚</option>
+                                    <option value="🥖">🥖</option>
+                                    <option value="🍗">🍗</option>
+                                    <option value="🥗">🥗</option>
+                                    <option value="🧋">🧋</option>
+                                    <option value="🍢">🍢</option>
+                                    <option value="🍕">🍕</option>
+                                    <option value="🥩">🥩</option>
+                                </select>
+                            </div>
+
+                            <!-- Tên món / Quán -->
+                            <div class="col-span-3">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Tên món hoặc tên quán *</label>
+                                <input type="text" id="custom-name" required placeholder="VD: Bún đậu cô Hằng cổng sau" class="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:border-coral">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Giá dự kiến</label>
+                                <input type="text" id="custom-price" placeholder="VD: 25k - 35k" value="30k - 40k" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-coral">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Ghi chú ngắn</label>
+                                <input type="text" id="custom-desc" placeholder="VD: Xin thêm nhiều hành phi" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-coral">
+                            </div>
+                        </div>
+
+                        <!-- Chọn thẻ hoàn cảnh -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Phù hợp với hoàn cảnh nào?</label>
+                            <div id="custom-mood-checkboxes" class="flex flex-wrap gap-1.5">
+                                <!-- Render checkboxes bằng JS -->
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 rounded-xl bg-coral hover:bg-orange-600 text-white font-bold text-xs shadow-md shadow-coral/25 active:scale-98 transition-all">
+                            💾 Lưu vào danh sách của tôi
+                        </button>
+                    </form>
+
+                    <!-- Danh sách món ruột đã lưu -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Danh sách món ruột đã thêm</h4>
+                            <span id="saved-list-count" class="text-xs font-bold text-coral">0 món</span>
+                        </div>
+                        <div id="custom-dishes-list" class="space-y-2">
+                            <!-- Danh sách món ruột render tại đây -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast thông báo nhỏ (thay thế alert) -->
+        <div id="toast-notification" class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-300">
+            <div id="toast-message" class="bg-slateDark text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg">
+                Đã lưu món ruột!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DỮ LIỆU CẤU HÌNH & DANH SÁCH 28 MÓN ĂN VIỆT NAM ĐẶC TRƯNG
+         * ============================================================================
+         */
+        const MOOD_CATEGORIES = [
+            { id: 'all', label: '🍽️ Tất cả', shortLabel: 'Tất cả' },
+            { id: 'budget', label: '💸 Cuối tháng ví mỏng', shortLabel: 'Ví mỏng < 35k' },
+            { id: 'rainy', label: '🌧️ Trời mưa lười đi', shortLabel: 'Trời mưa' },
+            { id: 'healthy', label: '🥗 Đang giảm cân', shortLabel: 'Giảm cân' },
+            { id: 'friends', label: '🍻 Tụ tập hội bạn', shortLabel: 'Hội bạn' },
+            { id: 'quick', label: '⚡ Nhanh gọn lẹ', shortLabel: 'Nhanh gọn' }
+        ];
+
+        const DEFAULT_DISHES = [
+            {
+                id: 'd1',
+                name: 'Cơm tấm sườn bì chả',
+                emoji: '🍛',
+                price: '35k - 50k',
+                desc: 'Chân ái mọi bữa trưa! Miếng sườn nướng cháy cạnh rưới mỡ hành bóng bẩy, ăn xong no tới tối.',
+                moods: ['quick', 'friends'],
+                gradient: 'from-amber-100 to-orange-100'
+            },
+            {
+                id: 'd2',
+                name: 'Bánh mì chảo thập cẩm',
+                emoji: '🍳',
+                price: '30k - 45k',
+                desc: 'Chảo gang xèo xèo nóng hổi với trứng ốp la lòng đào, pate béo ngậy và xíu mại đậm đà.',
+                moods: ['budget', 'rainy', 'friends'],
+                gradient: 'from-orange-100 to-red-100'
+            },
+            {
+                id: 'd3',
+                name: 'Bún đậu mắm tôm',
+                emoji: '🥢',
+                price: '35k - 55k',
+                desc: 'Đậu rán giòn rụm, chả cốm dẻo thơm cùng bát mắm tôm đánh bông sủi bọt. Rủ đồng nghiệp là hết bài!',
+                moods: ['friends'],
+                gradient: 'from-lime-100 to-emerald-100'
+            },
+            {
+                id: 'd4',
+                name: 'Phở bò tái nạm gầu',
+                emoji: '🍜',
+                price: '40k - 55k',
+                desc: 'Nước dùng thanh ngọt hầm xương 12 tiếng, thêm chút tương ớt và chanh tươi ấm bụng ngày mưa.',
+                moods: ['rainy', 'quick'],
+                gradient: 'from-amber-100 to-yellow-100'
+            },
+            {
+                id: 'd5',
+                name: 'Mì tôm hai trứng xúc xích',
+                emoji: '🍲',
+                price: '15k - 25k',
+                desc: 'Cứu tinh ngày cuối tháng chưa ting ting lương! Nhanh, rẻ, gọn mà vẫn ngon khó cưỡng.',
+                moods: ['budget', 'rainy', 'quick'],
+                gradient: 'from-yellow-100 to-orange-100'
+            },
+            {
+                id: 'd6',
+                name: 'Bánh tráng trộn đầy đủ',
+                emoji: '🥡',
+                price: '20k - 30k',
+                desc: 'Chua cay mặn ngọt đủ vị với xoài bào, khô bò, trứng cút và rau răm thơm lừng.',
+                moods: ['budget', 'friends', 'quick'],
+                gradient: 'from-rose-100 to-orange-100'
+            },
+            {
+                id: 'd7',
+                name: 'Ức gà áp chảo & Salad',
+                emoji: '🥗',
+                price: '35k - 45k',
+                desc: 'Thanh đạm, giàu protein, không lo béo bụng. Dành cho tâm hồn đang quyết tâm độ dáng!',
+                moods: ['healthy', 'quick'],
+                gradient: 'from-emerald-100 to-teal-100'
+            },
+            {
+                id: 'd8',
+                name: 'Bún bò Huế giò heo',
+                emoji: '🥩',
+                price: '40k - 55k',
+                desc: 'Đậm đà hương sả và mắm ruốc đặc trưng, thêm chả cua và khoanh giò mềm rục.',
+                moods: ['rainy', 'friends'],
+                gradient: 'from-red-100 to-orange-100'
+            },
+            {
+                id: 'd9',
+                name: 'Cơm rang dưa bò',
+                emoji: '🍳',
+                price: '30k - 40k',
+                desc: 'Hạt cơm săn giòn quyện cùng dưa cải chua dịu và thịt bò xào mềm, ăn kèm bát canh chua.',
+                moods: ['budget', 'quick', 'rainy'],
+                gradient: 'from-yellow-100 to-amber-100'
+            },
+            {
+                id: 'd10',
+                name: 'Hủ tiếu gõ vỉa hè',
+                emoji: '🍜',
+                price: '20k - 30k',
+                desc: 'Bát hủ tiếu nóng hổi giá sinh viên với thịt bằm, tóp mỡ giòn tan cứu đói cực hiệu quả.',
+                moods: ['budget', 'rainy', 'quick'],
+                gradient: 'from-amber-50 to-orange-100'
+            },
+            {
+                id: 'd11',
+                name: 'Lẩu Thái Tomyum chua cay',
+                emoji: '🥘',
+                price: '80k - 150k/người',
+                desc: 'Trời mưa se lạnh mà ngồi xì xụp nồi lẩu chua cay cùng hội bạn thân thì còn gì bằng!',
+                moods: ['rainy', 'friends'],
+                gradient: 'from-red-100 to-rose-100'
+            },
+            {
+                id: 'd12',
+                name: 'Gà rán giòn cay & Khoai tây',
+                emoji: '🍗',
+                price: '45k - 70k',
+                desc: 'Lớp vỏ giòn rụm tan trong miệng, đặt ship tận cửa cực tiện cho những ngày lười nấu nướng.',
+                moods: ['rainy', 'friends', 'quick'],
+                gradient: 'from-orange-100 to-amber-100'
+            },
+            {
+                id: 'd13',
+                name: 'Bún chả Hà Nội quạt than',
+                emoji: '🍢',
+                price: '35k - 50k',
+                desc: 'Chả viên và thịt ba chỉ nướng thơm phức ngập trong bát nước mắm đu đủ giòn sần sật.',
+                moods: ['friends', 'quick'],
+                gradient: 'from-amber-100 to-orange-100'
+            },
+            {
+                id: 'd14',
+                name: 'Xôi xéo hành phi ruốc',
+                emoji: '🍚',
+                price: '15k - 25k',
+                desc: 'Gói xôi nếp dẻo thơm đỗ xanh bùi bùi, phủ ngập hành phi tự làm giòn rụm. Ngon bổ rẻ!',
+                moods: ['budget', 'quick'],
+                gradient: 'from-yellow-100 to-amber-200'
+            },
+            {
+                id: 'd15',
+                name: 'Cháo sườn sụn quẩy nóng',
+                emoji: '🥣',
+                price: '20k - 35k',
+                desc: 'Cháo ninh nhuyễn mịn như kem, rắc thêm chút tiêu xay và quẩy giòn cho ngày mưa gió.',
+                moods: ['budget', 'rainy', 'quick'],
+                gradient: 'from-stone-100 to-amber-100'
+            },
+            {
+                id: 'd16',
+                name: 'Bánh cuốn nóng chả lụa',
+                emoji: '🥟',
+                price: '25k - 35k',
+                desc: 'Lớp bánh tráng mỏng tang nhân thịt mộc nhĩ, chấm nước mắm ấm nóng nhẹ bụng mà vẫn đủ chất.',
+                moods: ['budget', 'quick', 'healthy'],
+                gradient: 'from-slate-100 to-orange-50'
+            },
+            {
+                id: 'd17',
+                name: 'Miến trộn thập cẩm',
+                emoji: '🍜',
+                price: '30k - 40k',
+                desc: 'Sợi miến dong dai ngon trộn sốt xì dầu chua ngọt, ít tinh bột hơn bún phở, ăn không sợ ngán.',
+                moods: ['healthy', 'quick'],
+                gradient: 'from-emerald-50 to-amber-100'
+            },
+            {
+                id: 'd18',
+                name: 'Bánh canh cua giò heo',
+                emoji: '🦀',
+                price: '40k - 55k',
+                desc: 'Nước dùng sền sệt ngọt vị cua biển, sợi bánh canh dai mềm ăn một lần là nhớ mãi.',
+                moods: ['rainy'],
+                gradient: 'from-orange-100 to-red-100'
+            },
+            {
+                id: 'd19',
+                name: 'Bún thịt nướng chả giò',
+                emoji: '🥗',
+                price: '30k - 45k',
+                desc: 'Nhiều rau sống tươi mát, thịt nướng đậm vị và chả giò chiên giòn rụm chan nước mắm tỏi ớt.',
+                moods: ['quick', 'friends'],
+                gradient: 'from-lime-100 to-amber-100'
+            },
+            {
+                id: 'd20',
+                name: 'Cơm gà xối mỡ da giòn',
+                emoji: '🍗',
+                price: '35k - 45k',
+                desc: 'Đùi gà góc tư chiên vàng ươm da giòn rộp rộp, ăn cùng cơm chiên đỏ au bắt mắt.',
+                moods: ['quick', 'friends'],
+                gradient: 'from-amber-100 to-red-100'
+            },
+            {
+                id: 'd21',
+                name: 'Poke Bowl cá hồi & Bơ',
+                emoji: '🥑',
+                price: '55k - 75k',
+                desc: 'Bữa ăn chuẩn healthy với cá hồi tươi, bơ sáp, đậu nành Nhật và hạt mè rang thơm bùi.',
+                moods: ['healthy'],
+                gradient: 'from-teal-100 to-emerald-100'
+            },
+            {
+                id: 'd22',
+                name: 'Bò né 3 ngon bánh mì',
+                emoji: '🥩',
+                price: '40k - 55k',
+                desc: 'Thịt bò mềm ngọt xèo xèo trên chảo nóng cùng phô mai con bò cười và khoai tây chiên.',
+                moods: ['friends', 'rainy'],
+                gradient: 'from-red-100 to-amber-100'
+            },
+            {
+                id: 'd23',
+                name: 'Bún riêu cua đồng full topping',
+                emoji: '🍅',
+                price: '30k - 45k',
+                desc: 'Vị chua thanh từ cà chua và giấm bỗng, gạch cua béo ngậy kèm đậu rán và giò tai.',
+                moods: ['budget', 'rainy', 'quick'],
+                gradient: 'from-rose-100 to-amber-100'
+            },
+            {
+                id: 'd24',
+                name: 'Mì Quảng gà tôm trứng',
+                emoji: '🍜',
+                price: '30k - 45k',
+                desc: 'Sợi mì vàng nghệ đặc trưng chan xâm xấp nước nhân đậm đà, ăn kèm bánh tráng mè giòn tan.',
+                moods: ['quick', 'friends'],
+                gradient: 'from-yellow-100 to-orange-100'
+            },
+            {
+                id: 'd25',
+                name: 'Bánh xèo miền Trung giòn rụm',
+                emoji: '🌮',
+                price: '25k - 40k',
+                desc: 'Bánh đúc nhỏ xinh nhân tôm thịt giá đỗ, cuốn bánh tráng rau rừng chấm mắm nêm siêu cuốn!',
+                moods: ['budget', 'rainy', 'friends'],
+                gradient: 'from-amber-100 to-lime-100'
+            },
+            {
+                id: 'd26',
+                name: 'Cháo ếch Singapore',
+                emoji: '🍲',
+                price: '45k - 65k',
+                desc: 'Thịt ếch kho tiêu cay nồng đậm vị ăn kèm thố cháo trắng thơm mùi lá dứa cực ấm người.',
+                moods: ['rainy', 'friends'],
+                gradient: 'from-amber-100 to-stone-100'
+            },
+            {
+                id: 'd27',
+                name: 'Khoai lang luộc & Trứng gà',
+                emoji: '🍠',
+                price: '15k - 25k',
+                desc: 'Combo siết cân huyền thoại vừa tiết kiệm ví tiền cuối tháng vừa giúp eo thon dáng gọn.',
+                moods: ['budget', 'healthy', 'quick'],
+                gradient: 'from-purple-100 to-amber-100'
+            },
+            {
+                id: 'd28',
+                name: 'Cơm văn phòng tự chọn món',
+                emoji: '🍱',
+                price: '30k - 40k',
+                desc: 'Đầy đủ thịt, cá, rau xanh và canh nóng. Lựa chọn an toàn nhất khi không biết ăn gì.',
+                moods: ['budget', 'quick', 'healthy'],
+                gradient: 'from-emerald-50 to-orange-100'
+            }
+        ];
+
+        const STORAGE_KEY = 'hom_nay_an_gi_custom_dishes_v1';
+
+        /**
+         * ============================================================================
+         * QUẢN LÝ TRẠNG THÁI ỨNG DỤNG (STATE)
+         * ============================================================================
+         */
+        let state = {
+            currentMood: 'all',
+            customDishes: [],
+            activeDeck: [],
+            isAnimating: false
+        };
+
+        // Tham chiếu các phần tử DOM
+        const dom = {
+            moodFilterBar: document.getElementById('mood-filter-bar'),
+            cardStackContainer: document.getElementById('card-stack-container'),
+            emptyDeckState: document.getElementById('empty-deck-state'),
+            deckStatusText: document.getElementById('deck-status-text'),
+            btnDislike: document.getElementById('btn-dislike'),
+            btnLike: document.getElementById('btn-like'),
+            btnRandom: document.getElementById('btn-random'),
+            quickReshuffleBtn: document.getElementById('quick-reshuffle-btn'),
+            emptyReshuffleBtn: document.getElementById('empty-reshuffle-btn'),
+            // Modal Kết quả
+            resultModal: document.getElementById('result-modal'),
+            modalDishEmoji: document.getElementById('modal-dish-emoji'),
+            modalDishName: document.getElementById('modal-dish-name'),
+            modalDishPrice: document.getElementById('modal-dish-price'),
+            modalDishDesc: document.getElementById('modal-dish-desc'),
+            modalMapsLink: document.getElementById('modal-maps-link'),
+            modalCloseBtn: document.getElementById('modal-close-btn'),
+            // Drawer Món Ruột
+            openCustomBtn: document.getElementById('open-custom-btn'),
+            closeCustomBtn: document.getElementById('close-custom-btn'),
+            customDrawer: document.getElementById('custom-drawer'),
+            customCountBadge: document.getElementById('custom-count-badge'),
+            addDishForm: document.getElementById('add-dish-form'),
+            customMoodCheckboxes: document.getElementById('custom-mood-checkboxes'),
+            customDishesList: document.getElementById('custom-dishes-list'),
+            savedListCount: document.getElementById('saved-list-count'),
+            // Toast
+            toastNotification: document.getElementById('toast-notification'),
+            toastMessage: document.getElementById('toast-message')
+        };
+
+        /**
+         * ============================================================================
+         * KHỞI TẠO & HÀM TIỆN ÍCH
+         * ============================================================================
+         */
+        function initApp() {
+            loadCustomDishesFromStorage();
+            renderMoodFilters();
+            renderCustomMoodCheckboxes();
+            renderCustomDishesList();
+            rebuildDeck(true);
+            bindEvents();
+        }
+
+        // Đọc danh sách món ruột từ LocalStorage an toàn với try/catch
+        function loadCustomDishesFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        state.customDishes = parsed;
+                    }
+                }
+            } catch (error) {
+                console.error('Lỗi đọc LocalStorage:', error);
+                state.customDishes = [];
+            }
+            updateCustomBadge();
+        }
+
+        // Lưu danh sách món ruột vào LocalStorage
+        function saveCustomDishesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.customDishes));
+            } catch (error) {
+                console.error('Lỗi lưu LocalStorage:', error);
+            }
+            updateCustomBadge();
+        }
+
+        function updateCustomBadge() {
+            const count = state.customDishes.length;
+            if (count > 0) {
+                dom.customCountBadge.textContent = count;
+                dom.customCountBadge.classList.remove('hidden');
+            } else {
+                dom.customCountBadge.classList.add('hidden');
+            }
+        }
+
+        // Hiển thị thông báo Toast mượt mà
+        let toastTimer = null;
+        function showToast(msg) {
+            dom.toastMessage.textContent = msg;
+            dom.toastNotification.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                dom.toastNotification.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        // Thuật toán Fisher-Yates xáo trộn mảng ngẫu nhiên
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Lấy toàn bộ món ăn (ưu tiên món ruột của người dùng lên trước khi lọc)
+        function getAllAvailableDishes() {
+            return [...state.customDishes, ...DEFAULT_DISHES];
+        }
+
+        // Lọc và tạo lại bộ bài theo hoàn cảnh hiện tại
+        function rebuildDeck(shouldShuffle = true) {
+            const allDishes = getAllAvailableDishes();
+            let filtered = allDishes;
+
+            if (state.currentMood !== 'all') {
+                filtered = allDishes.filter(dish =>
+                    Array.isArray(dish.moods) && dish.moods.includes(state.currentMood)
+                );
+            }
+
+            state.activeDeck = shouldShuffle ? shuffleArray(filtered) : filtered;
+            renderCardStack();
+        }
+
+        /**
+         * ============================================================================
+         * RENDER GIAO DIỆN BỘ LỌC & THẺ BÀI (CARD STACK)
+         * ============================================================================
+         */
+        function renderMoodFilters() {
+            dom.moodFilterBar.innerHTML = '';
+            MOOD_CATEGORIES.forEach(cat => {
+                const isActive = state.currentMood === cat.id;
+                const btn = document.createElement('button');
+                btn.className = `shrink-0 px-3.5 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    isActive
+                        ? 'bg-coral text-white shadow-md shadow-coral/25 scale-[1.02]'
+                        : 'bg-white text-slate-600 border border-orange-100 hover:bg-orange-50'
+                }`;
+                btn.textContent = cat.label;
+                btn.addEventListener('click', () => {
+                    if (state.isAnimating) return;
+                    state.currentMood = cat.id;
+                    renderMoodFilters();
+                    rebuildDeck(true);
+                });
+                dom.moodFilterBar.appendChild(btn);
+            });
+        }
+
+        function updateDeckStatusText() {
+            const total = state.activeDeck.length;
+            const moodObj = MOOD_CATEGORIES.find(m => m.id === state.currentMood);
+            const moodName = moodObj ? moodObj.shortLabel : 'Tất cả';
+            dom.deckStatusText.textContent = total > 0
+                ? `${moodName} • Còn ${total} gợi ý`
+                : `${moodName} • Đã hết thẻ`;
+        }
+
+        // Render tối đa 3 thẻ trên cùng của bộ bài để tối ưu hiệu năng mượt mà
+        function renderCardStack() {
+            dom.cardStackContainer.innerHTML = '';
+            updateDeckStatusText();
+
+            if (state.activeDeck.length === 0) {
+                dom.emptyDeckState.classList.remove('hidden');
+                return;
+            }
+            dom.emptyDeckState.classList.add('hidden');
+
+            // Lấy 3 thẻ đầu tiên (index 0 là thẻ trên cùng)
+            const visibleCards = state.activeDeck.slice(0, 3);
+
+            // Render ngược từ thẻ dưới lên thẻ trên cùng
+            for (let i = visibleCards.length - 1; i >= 0; i--) {
+                const dish = visibleCards[i];
+                const cardEl = createCardElement(dish, i);
+                dom.cardStackContainer.appendChild(cardEl);
+
+                // Chỉ gắn sự kiện kéo/quẹt cho thẻ trên cùng (i === 0)
+                if (i === 0) {
+                    attachSwipeHandlers(cardEl, dish);
+                }
+            }
+        }
+
+        function createCardElement(dish, stackIndex) {
+            const card = document.createElement('div');
+            card.className = 'card-item flex flex-col justify-between p-5 select-none overflow-hidden';
+            card.dataset.dishId = dish.id;
+
+            // Hiệu ứng xếp lớp chiều sâu (thẻ dưới nhỏ hơn và tụt xuống nhẹ)
+            const scale = 1 - stackIndex * 0.04;
+            const translateY = stackIndex * 10;
+            const opacity = stackIndex === 2 ? 0.6 : 1;
+            card.style.transform = `translateY(${translateY}px) scale(${scale})`;
+            card.style.opacity = opacity;
+            card.style.zIndex = 30 - stackIndex;
+            card.style.transition = 'transform 0.25s ease, opacity 0.25s ease';
+
+            // Tạo danh sách badge hoàn cảnh của món ăn
+            const badgesHtml = (dish.moods || []).map(mId => {
+                const found = MOOD_CATEGORIES.find(c => c.id === mId);
+                return found
+                    ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">${found.label}</span>`
+                    : '';
+            }).join('');
+
+            const customBadge = dish.isCustom
+                ? `<span class="px-2.5 py-1 rounded-full bg-coral/10 text-coral text-[11px] font-extrabold">⭐ Món ruột của bạn</span>`
+                : '';
+
+            const bgGradient = dish.gradient || 'from-orange-100 to-amber-100';
+
+            card.innerHTML = `
+                <!-- Nhãn dấu mộc CHỐT ĐƠN / BỎ QUA hiện lên khi kéo thẻ -->
+                <div class="stamp-like pointer-events-none opacity-0 absolute top-7 left-6 z-20 border-4 border-emeraldMint text-emeraldMint font-black text-2xl px-3 py-1 rounded-xl -rotate-12 tracking-wider bg-white/90 shadow-sm">
+                    CHỐT ĐƠN!
+                </div>
+                <div class="stamp-nope pointer-events-none opacity-0 absolute top-7 right-6 z-20 border-4 border-roseAlert text-roseAlert font-black text-2xl px-3 py-1 rounded-xl rotate-12 tracking-wider bg-white/90 shadow-sm">
+                    BỎ QUA
+                </div>
+
+                <!-- Khu vực hình ảnh Emoji lớn trên nền gradient -->
+                <div class="relative w-full h-48 sm:h-52 rounded-2xl bg-gradient-to-br ${bgGradient} flex items-center justify-center overflow-hidden">
+                    <span class="text-8xl sm:text-[96px] drop-shadow-md transform transition-transform duration-300 hover:scale-110">
+                        ${dish.emoji || '🍽️'}
+                    </span>
+                    <!-- Tag giá dự kiến góc phải dưới -->
+                    <div class="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-white/95 backdrop-blur-xs text-slateDark font-extrabold text-xs shadow-xs">
+                        💰 ${dish.price || '30k - 45k'}
+                    </div>
+                </div>
+
+                <!-- Nội dung chi tiết món ăn -->
+                <div class="flex-1 flex flex-col justify-between pt-4">
+                    <div>
+                        <h2 class="text-2xl font-extrabold text-slateDark leading-tight mb-2 line-clamp-2">
+                            ${escapeHTML(dish.name)}
+                        </h2>
+                        <p class="text-xs sm:text-[13px] text-slate-500 leading-relaxed line-clamp-3">
+                            ${escapeHTML(dish.desc || 'Món ngon chân ái đang chờ bạn thưởng thức hôm nay!')}
+                        </p>
+                    </div>
+
+                    <!-- Các thẻ phân loại hoàn cảnh -->
+                    <div class="flex flex-wrap gap-1.5 pt-3 border-t border-slate-100 mt-3">
+                        ${customBadge}
+                        ${badgesHtml}
+                    </div>
+                </div>
+            `;
+
+            return card;
+        }
+
+        // Chống XSS khi hiển thị nội dung người dùng tự nhập
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        /**
+         * ============================================================================
+         * XỬ LÝ TƯƠNG TÁC KÉO / QUẸT THẺ (TOUCH & MOUSE DRAG)
+         * ============================================================================
+         */
+        function attachSwipeHandlers(cardEl, dish) {
+            let startX = 0;
+            let startY = 0;
+            let currentX = 0;
+            let isDragging = false;
+
+            const stampLike = cardEl.querySelector('.stamp-like');
+            const stampNope = cardEl.querySelector('.stamp-nope');
+
+            const onStart = (clientX, clientY) => {
+                if (state.isAnimating) return;
+                isDragging = true;
+                startX = clientX;
+                startY = clientY;
+                cardEl.style.transition = 'none';
+            };
+
+            const onMove = (clientX, clientY) => {
+                if (!isDragging) return;
+                currentX = clientX - startX;
+                const currentY = (clientY - startY) * 0.25; // Giảm biên độ kéo dọc
+                const rotate = currentX * 0.06;
+
+                cardEl.style.transform = `translate(${currentX}px, ${currentY}px) rotate(${rotate}deg)`;
+
+                // Hiển thị dấu mộc mờ dần theo khoảng cách kéo
+                const opacity = Math.min(Math.abs(currentX) / 95, 1);
+                if (currentX > 15) {
+                    stampLike.style.opacity = opacity;
+                    stampNope.style.opacity = 0;
+                } else if (currentX < -15) {
+                    stampNope.style.opacity = opacity;
+                    stampLike.style.opacity = 0;
+                } else {
+                    stampLike.style.opacity = 0;
+                    stampNope.style.opacity = 0;
+                }
+            };
+
+            const onEnd = () => {
+                if (!isDragging) return;
+                isDragging = false;
+
+                const threshold = 95; // Ngưỡng quẹt thành công (px)
+                if (currentX > threshold) {
+                    triggerSwipeOut('right', cardEl, dish);
+                } else if (currentX < -threshold) {
+                    triggerSwipeOut('left', cardEl, dish);
+                } else {
+                    // Trả thẻ về vị trí cân bằng ban đầu
+                    cardEl.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                    cardEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
+                    stampLike.style.opacity = 0;
+                    stampNope.style.opacity = 0;
+                }
+                currentX = 0;
+            };
+
+            // Sự kiện chuột (Desktop)
+            cardEl.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            // Sự kiện cảm ứng (Mobile / Tablet)
+            cardEl.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                onStart(touch.clientX, touch.clientY);
+            }, { passive: true });
+
+            cardEl.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const touch = e.touches[0];
+                onMove(touch.clientX, touch.clientY);
+            }, { passive: true });
+
+            cardEl.addEventListener('touchend', onEnd);
+        }
+
+        // Hiệu ứng bay thẻ ra khỏi màn hình khi quẹt trái hoặc phải
+        function triggerSwipeOut(direction, cardEl = null, dish = null) {
+            if (state.isAnimating || state.activeDeck.length === 0) return;
+            state.isAnimating = true;
+
+            const topCard = cardEl || dom.cardStackContainer.querySelector('.card-item:last-child');
+            const targetDish = dish || state.activeDeck[0];
+
+            if (!topCard || !targetDish) {
+                state.isAnimating = false;
+                return;
+            }
+
+            const stampLike = topCard.querySelector('.stamp-like');
+            const stampNope = topCard.querySelector('.stamp-nope');
+
+            if (direction === 'right') {
+                if (stampLike) stampLike.style.opacity = 1;
+            } else {
+                if (stampNope) stampNope.style.opacity = 1;
+            }
+
+            const flyX = direction === 'right' ? 520 : -520;
+            const flyRotate = direction === 'right' ? 24 : -24;
+
+            topCard.style.transition = 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease';
+            topCard.style.transform = `translate(${flyX}px, 40px) rotate(${flyRotate}deg)`;
+            topCard.style.opacity = '0';
+
+            setTimeout(() => {
+                // Loại bỏ thẻ vừa quẹt khỏi deck hiện tại
+                state.activeDeck.shift();
+                state.isAnimating = false;
+                renderCardStack();
+
+                // Nếu quẹt phải -> Mở màn hình Chốt Đơn!
+                if (direction === 'right') {
+                    openResultModal(targetDish);
+                }
+            }, 300);
+        }
+
+        /**
+         * ============================================================================
+         * TÍNH NĂNG QUAY NGẪU NHIÊN (SLOT-MACHINE SHUFFLE)
+         * ============================================================================
+         */
+        function triggerRandomSlotSpin() {
+            if (state.isAnimating) return;
+
+            // Nếu đã hết thẻ thì tự động xáo trộn lại trước khi quay
+            if (state.activeDeck.length === 0) {
+                rebuildDeck(true);
+            }
+            if (state.activeDeck.length === 0) return;
+
+            state.isAnimating = true;
+            const pool = [...state.activeDeck];
+            let ticks = 0;
+            const totalTicks = 14; // Số lần lật thẻ nhanh trước khi dừng
+            let currentDelay = 55;
+
+            function stepSpin() {
+                const randomPreview = pool[ticks % pool.length];
+                const topCard = dom.cardStackContainer.querySelector('.card-item:last-child');
+
+                if (topCard) {
+                    topCard.classList.add('spinning-card');
+                    const emojiEl = topCard.querySelector('span.text-8xl');
+                    const titleEl = topCard.querySelector('h2');
+                    const priceEl = topCard.querySelector('div.bottom-3');
+
+                    if (emojiEl) emojiEl.textContent = randomPreview.emoji;
+                    if (titleEl) titleEl.textContent = randomPreview.name;
+                    if (priceEl) priceEl.textContent = `💰 ${randomPreview.price}`;
+                }
+
+                ticks++;
+                if (ticks < totalTicks) {
+                    currentDelay += 12; // Chậm dần đều tạo cảm giác hồi hộp
+                    setTimeout(stepSpin, currentDelay);
+                } else {
+                    // Chọn ra người chiến thắng cuối cùng
+                    const winnerIndex = Math.floor(Math.random() * state.activeDeck.length);
+                    const winnerDish = state.activeDeck[winnerIndex];
+
+                    // Đưa món chiến thắng lên đầu deck và render chuẩn xác
+                    state.activeDeck.splice(winnerIndex, 1);
+                    renderCardStack();
+                    state.isAnimating = false;
+                    openResultModal(winnerDish);
+                }
+            }
+
+            stepSpin();
+        }
+
+        /**
+         * ============================================================================
+         * MODAL KẾT QUẢ "CHỐT ĐƠN!" & TÍCH HỢP GOOGLE MAPS
+         * ============================================================================
+         */
+        function openResultModal(dish) {
+            dom.modalDishEmoji.textContent = dish.emoji || '🍽️';
+            dom.modalDishName.textContent = dish.name;
+            dom.modalDishPrice.textContent = dish.price || '30k - 45k';
+            dom.modalDishDesc.textContent = dish.desc || 'Món ngon chân ái dành riêng cho bạn hôm nay!';
+
+            // Tạo URL tìm kiếm quán gần đây trên Google Maps
+            const query = encodeURIComponent(`${dish.name} gần đây`);
+            dom.modalMapsLink.href = `https://www.google.com/maps/search/?api=1&query=${query}`;
+
+            dom.resultModal.classList.remove('hidden');
+        }
+
+        function closeResultModal() {
+            dom.resultModal.classList.add('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * QUẢN LÝ "MÓN RUỘT" CÁ NHÂN (LOCALSTORAGE)
+         * ============================================================================
+         */
+        function renderCustomMoodCheckboxes() {
+            dom.customMoodCheckboxes.innerHTML = '';
+            // Bỏ qua thẻ "all" khi chọn tag cho món mới
+            MOOD_CATEGORIES.filter(c => c.id !== 'all').forEach(cat => {
+                const label = document.createElement('label');
+                label.className = 'cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-orange-50 text-[11px] font-semibold text-slate-700 select-none';
+                label.innerHTML = `
+                    <input type="checkbox" name="customMood" value="${cat.id}" class="accent-coral rounded">
+                    <span>${cat.label}</span>
+                `;
+                dom.customMoodCheckboxes.appendChild(label);
+            });
+        }
+
+        function renderCustomDishesList() {
+            const list = state.customDishes;
+            dom.savedListCount.textContent = `${list.length} món`;
+
+            if (list.length === 0) {
+                dom.customDishesList.innerHTML = `
+                    <div class="text-center py-6 px-4 bg-white rounded-2xl border border-dashed border-slate-200 text-xs text-slate-400">
+                        Chưa có món ruột nào. Hãy thêm quán tủ của bạn ở form phía trên nhé!
+                    </div>
+                `;
+                return;
+            }
+
+            dom.customDishesList.innerHTML = '';
+            list.forEach(dish => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 bg-white rounded-2xl border border-orange-100 shadow-2xs';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-xl shrink-0">
+                            ${dish.emoji}
+                        </div>
+                        <div class="min-w-0">
+                            <h5 class="text-xs font-extrabold text-slateDark truncate">${escapeHTML(dish.name)}</h5>
+                            <p class="text-[11px] text-slate-500 truncate">💰 ${escapeHTML(dish.price)} • ${escapeHTML(dish.desc || 'Món ruột cá nhân')}</p>
+                        </div>
+                    </div>
+                    <button data-delete-id="${dish.id}" aria-label="Xóa món" class="ml-2 w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-roseAlert flex items-center justify-center text-xs font-bold shrink-0 transition-colors">
+                        🗑️
+                    </button>
+                `;
+                dom.customDishesList.appendChild(item);
+            });
+
+            // Gắn sự kiện xóa từng món ruột
+            dom.customDishesList.querySelectorAll('[data-delete-id]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idToDelete = btn.dataset.deleteId;
+                    state.customDishes = state.customDishes.filter(d => d.id !== idToDelete);
+                    saveCustomDishesToStorage();
+                    renderCustomDishesList();
+                    rebuildDeck(false);
+                    showToast('🗑️ Đã xóa khỏi danh sách món ruột');
+                });
+            });
+        }
+
+        /**
+         * ============================================================================
+         * ĐĂNG KÝ CÁC SỰ KIỆN TƯƠNG TÁC (EVENT LISTENERS)
+         * ============================================================================
+         */
+        function bindEvents() {
+            // 3 nút điều khiển chính dưới deck
+            dom.btnDislike.addEventListener('click', () => triggerSwipeOut('left'));
+            dom.btnLike.addEventListener('click', () => triggerSwipeOut('right'));
+            dom.btnRandom.addEventListener('click', triggerRandomSlotSpin);
+
+            // Các nút xáo trộn lại
+            dom.quickReshuffleBtn.addEventListener('click', () => {
+                if (state.isAnimating) return;
+                rebuildDeck(true);
+                showToast('🔀 Đã xáo trộn lại bộ thẻ!');
+            });
+
+            dom.emptyReshuffleBtn.addEventListener('click', () => {
+                rebuildDeck(true);
+            });
+
+            // Đóng Modal kết quả
+            dom.modalCloseBtn.addEventListener('click', closeResultModal);
+            dom.resultModal.addEventListener('click', (e) => {
+                if (e.target === dom.resultModal) closeResultModal();
+            });
+
+            // Mở / Đóng Drawer Món Ruột
+            dom.openCustomBtn.addEventListener('click', () => {
+                dom.customDrawer.classList.remove('hidden');
+            });
+
+            dom.closeCustomBtn.addEventListener('click', () => {
+                dom.customDrawer.classList.add('hidden');
+            });
+
+            dom.customDrawer.addEventListener('click', (e) => {
+                if (e.target === dom.customDrawer) {
+                    dom.customDrawer.classList.add('hidden');
+                }
+            });
+
+            // Xử lý Submit Form thêm món ruột mới
+            dom.addDishForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const nameInput = document.getElementById('custom-name');
+                const priceInput = document.getElementById('custom-price');
+                const descInput = document.getElementById('custom-desc');
+                const emojiSelect = document.getElementById('custom-emoji');
+
+                const name = nameInput.value.trim();
+                if (!name) return;
+
+                const checkedMoods = Array.from(
+                    dom.customMoodCheckboxes.querySelectorAll('input[name="customMood"]:checked')
+                ).map(cb => cb.value);
+
+                const newDish = {
+                    id: 'custom_' + Date.now(),
+                    name: name,
+                    emoji: emojiSelect.value || '🍲',
+                    price: priceInput.value.trim() || '30k - 40k',
+                    desc: descInput.value.trim() || 'Quán ruột chân ái tự lưu của bạn!',
+                    moods: checkedMoods.length > 0 ? checkedMoods : ['quick'],
+                    gradient: 'from-orange-100 to-rose-100',
+                    isCustom: true
+                };
+
+                state.customDishes.unshift(newDish);
+                saveCustomDishesToStorage();
+                renderCustomDishesList();
+
+                // Đưa món mới lên đầu bộ bài hiện tại để người dùng thấy ngay
+                rebuildDeck(false);
+
+                // Reset form
+                nameInput.value = '';
+                descInput.value = '';
+                dom.customMoodCheckboxes.querySelectorAll('input').forEach(cb => cb.checked = false);
+
+                showToast('⭐ Đã thêm món ruột lên đầu bộ bài!');
+            });
+
+            // Hỗ trợ phím mũi tên trái/phải trên bàn phím máy tính
+            window.addEventListener('keydown', (e) => {
+                if (!dom.resultModal.classList.contains('hidden') || !dom.customDrawer.classList.contains('hidden')) {
+                    if (e.key === 'Escape') {
+                        closeResultModal();
+                        dom.customDrawer.classList.add('hidden');
+                    }
+                    return;
+                }
+                if (e.key === 'ArrowLeft') triggerSwipeOut('left');
+                if (e.key === 'ArrowRight') triggerSwipeOut('right');
+            });
+        }
+
+        // Khởi chạy ứng dụng khi DOM sẵn sàng
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
